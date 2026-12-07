@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Sudoku</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f1ea;
+            text-align: center;
+            color: #4b3317;
+        }
+
+        #brett {
+            display: grid;
+            grid-template-columns: repeat(9, 50px);
+            width: fit-content;
+            margin: 0 auto;
+            border: 3px solid #4b3317;
+        }
+
+        .feld {
+            width: 50px;
+            height: 50px;
+            box-sizing: border-box;
+            border: 1px solid #999;
+            text-align: center;
+            font-size: 24px;
+            background-color: white;
+            color: #4b3317;
+        }
+
+        .dunkel {
+            background-color: #78cdd0;
+        }
+
+        .vorgegeben {
+            font-weight: bold;
+        }
+
+        .richtig {
+            color: green;
+        }
+
+        .falsch {
+            color: #f37f94;
+        }
+
+        button {
+            margin: 20px 10px;
+            padding: 10px 20px;
+            color: #4b3317;
+            font-size: 16px;
+            background-color: #cab356;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Sudoku</h1>
+    <div id="brett"></div>
+    <button id="knopf-pruefen">Prüfen</button>
+    <button id="knopf-neu">Neues Spiel</button>
+
+    <script>
+        // ===== 1. Die Logik – wie in deinem Python-Programm =====
+
+        function istErlaubt(brett, zeile, spalte, zahl) {
+            for (let i = 0; i < 9; i++) {
+                if (brett[zeile][i] === zahl) return false;   // Zeile prüfen
+                if (brett[i][spalte] === zahl) return false;  // Spalte prüfen
+            }
+            const startZeile = Math.floor(zeile / 3) * 3;
+            const startSpalte = Math.floor(spalte / 3) * 3;
+            for (let z = startZeile; z < startZeile + 3; z++) {
+                for (let s = startSpalte; s < startSpalte + 3; s++) {
+                    if (brett[z][s] === zahl) return false;     // 3x3-Block prüfen
+                }
+            }
+            return true;
+        }
+
+        function findeLeeresFeld(brett) {
+            for (let zeile = 0; zeile < 9; zeile++) {
+                for (let spalte = 0; spalte < 9; spalte++) {
+                    if (brett[zeile][spalte] === 0) return [zeile, spalte];
+                }
+            }
+            return null;
+        }
+        function mischen(liste) {
+            for (let i = liste.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [liste[i], liste[j]] = [liste[j], liste[i]];
+            }
+            return liste;
+        }
+
+        function loesen(brett) {
+            const feld = findeLeeresFeld(brett);
+            if (feld === null) return true;
+            const [zeile, spalte] = feld;
+
+            const zahlen = mischen([1, 2, 3, 4, 5, 6, 7, 8, 9]).sort(() => Math.random() - 0.5);
+
+            for (const zahl of zahlen) {
+                if (istErlaubt(brett, zeile, spalte, zahl)) {
+                    brett[zeile][spalte] = zahl;
+                    if (loesen(brett)) return true;
+                    brett[zeile][spalte] = 0;
+                }
+            }
+            return false;
+        }
+
+        function neuesRaetsel() {
+            const brett = [];
+            for (let i = 0; i < 9; i++) {
+                brett.push(new Array(9).fill(0));
+            }
+            loesen(brett);
+            const loesung = brett.map(reihe => [...reihe]);   // Kopie der Lösung
+
+            let entfernt = 0;
+            while (entfernt < 40) {
+                const z = Math.floor(Math.random() * 9);
+                const s = Math.floor(Math.random() * 9);
+                if (brett[z][s] !== 0) {
+                    brett[z][s] = 0;
+                    entfernt++;
+                }
+            }
+            return [brett, loesung];
+        }
+
+        // ===== 2. Das Gitter bauen =====
+
+        const brettElement = document.getElementById("brett");
+        const felder = [];
+
+        for (let zeile = 0; zeile < 9; zeile++) {
+            const reihe = [];
+            for (let spalte = 0; spalte < 9; spalte++) {
+                const feld = document.createElement("input");
+                feld.className = "feld";
+                feld.maxLength = 1;
+                if ((Math.floor(zeile / 3) + Math.floor(spalte / 3)) % 2 === 0) {
+                    feld.classList.add("dunkel");
+                }
+                brettElement.appendChild(feld);
+                reihe.push(feld);
+            }
+            felder.push(reihe);
+        }
+
+        // ===== 3. Neues Spiel =====
+
+        let loesung = [];
+
+        function neuesSpiel() {
+            const [raetsel, neueLoesung] = neuesRaetsel();
+            loesung = neueLoesung;
+            for (let zeile = 0; zeile < 9; zeile++) {
+                for (let spalte = 0; spalte < 9; spalte++) {
+                    const feld = felder[zeile][spalte];
+                    feld.value = "";
+                    feld.readOnly = false;
+                    feld.classList.remove("vorgegeben", "richtig", "falsch");
+                    if (raetsel[zeile][spalte] !== 0) {
+                        feld.value = raetsel[zeile][spalte];
+                        feld.readOnly = true;
+                        feld.classList.add("vorgegeben");
+                    }
+                }
+            }
+        }
+
+        // ===== 4. Prüfen =====
+
+        function pruefen() {
+            for (let zeile = 0; zeile < 9; zeile++) {
+                for (let spalte = 0; spalte < 9; spalte++) {
+                    const feld = felder[zeile][spalte];
+                    if (feld.readOnly) continue;
+                    if (feld.value === "") continue;
+                    feld.classList.remove("richtig", "falsch");
+                    if (feld.value === String(loesung[zeile][spalte])) {
+                        feld.classList.add("richtig");
+                    } else {
+                        feld.classList.add("falsch");
+                    }
+                }
+            }
+        }
+
+        // ===== 5. Knöpfe verbinden und starten =====
+
+        document.getElementById("knopf-pruefen").addEventListener("click", pruefen);
+        document.getElementById("knopf-neu").addEventListener("click", neuesSpiel);
+        neuesSpiel();
+    </script>
+</body>
+
+</html>
